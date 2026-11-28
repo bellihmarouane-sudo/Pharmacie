@@ -140,3 +140,43 @@ nav button.on{color:var(--brand);font-weight:600;box-shadow:inset 0 3px var(--br
     <div class="card" id="alertBox"></div>
   </section>
 </div>
+  <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, increment, query, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// Firebase web config: public by design. Data is protected by Authentication + Firestore rules, not by hiding this.
+const firebaseConfig = {
+  apiKey: "AIzaSyA5oEKAxF4-koEd8rDhE5ueclBFtq4W2_s",
+  authDomain: "nour-d113c.firebaseapp.com",
+  projectId: "nour-d113c",
+  storageBucket: "nour-d113c.firebasestorage.app",
+  messagingSenderId: "801545747497",
+  appId: "1:801545747497:web:f0b446b56e293a33ce3038"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+const cM = collection(db, "medicines"), cC = collection(db, "customers"), cA = collection(db, "appointments");
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const btn = (txt, fn, cls) => { const b = el("button", cls, txt); b.type = "button"; b.onclick = fn; return b; };
+const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+/* ---------- AR / FR ---------- */
+const T = {
+  sub: ["سجّل الدخول لتسيير الصيدلية", "Connectez-vous pour gérer la pharmacie"],
+  email: ["الإيميل", "E-mail"], pass: ["كلمة السر", "Mot de passe"], enter: ["دخول", "Connexion"],
+  bad: ["الإيميل أو كلمة السر غالطين. عاود جرب.", "E-mail ou mot de passe incorrect."], out: ["خروج", "Déconnexion"],
+  stock: ["المخزون", "Stock"], customers: ["الزبائن", "Clients"], appts: ["المواعيد", "RDV"], msgs: ["الرسائل", "Messages"], alerts: ["التنبيهات", "Alertes"],
+  addMed: ["إضافة دواء", "Ajouter un médicament"], mName: ["اسم الدواء", "Nom du médicament"], qty: ["الكمية", "Quantité"], price: ["السعر (دج)", "Prix (DA)"],
+  saveMed: ["حفظ الدواء", "Enregistrer le médicament"], search: ["بحث", "Recherche"], ph: ["اكتب اسم الدواء", "Nom du médicament"], phC: ["الاسم أو الهاتف", "Nom ou téléphone"],
+  low: ["مخزون قليل", "Stock faible"], emptyStock: ["المخزون فارغ. زيد أول دواء من فوق.", "Stock vide. Ajoutez un premier médicament."],
+  noMatch: ["ما لقينا نتيجة.", "Aucun résultat."], confirmDel: ["تمسح", "Supprimer"], del: ["حذف", "Supprimer"], da: ["دج", "DA"],
+  addCust: ["إضافة زبون", "Ajouter un client"], editCust: ["تعديل الزبون", "Modifier le client"], first: ["الاسم", "Prénom"], last: ["اللقب", "Nom"],
+  phone: ["الهاتف", "Téléphone"], birth: ["تاريخ الميلاد", "Date de naissance"], notes: ["ملاحظات", "Notes"], save: ["حفظ", "Enregistrer"],
+  stopEdit: ["إلغاء التعديل", "Annuler la modification"], edit: ["تعديل", "Modifier"], hist: ["السجل", "Historique"],
+  noHist: ["لا مواعيد لهذا الزبون.", "Aucun RDV pour ce client."], newAppt: ["موعد جديد", "Nouveau RDV"], noCust: ["لا زبائن بعد. زيد أول زبون.", "Aucun client. Ajoutez-en un."],
+  addAppt: ["إضافة موعد", "Ajouter un rendez-vous"], editAppt: ["تعديل الموعد", "Modifier le rendez-vous"], customer: ["الزبون", "Client"], pick: ["اختر الزبون", "Choisir le client"],
