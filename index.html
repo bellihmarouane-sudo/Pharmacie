@@ -77,6 +77,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, increment, query, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+// الصق هنا قيم firebaseConfig تاعك (من Firebase > Project settings > Config)
 const firebaseConfig = {
   apiKey: "AIzaSyA5oEKAxF4-koEd8rDhE5ueclBFtq4W2_s",
   authDomain: "nour-d113c.firebaseapp.com",
@@ -88,6 +89,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+// يخدم بدون أنترنت ويزامن كي ترجع
 const db = initializeFirestore(app, { localCache: persistentLocalCache() });
 const meds = collection(db, "medicines");
 
@@ -153,9 +155,7 @@ function render() {
     const row = document.createElement("div");
     row.className = "item" + (i.qty <= 5 ? " low" : "");
     const info = document.createElement("div");
-    const n = document.createElement("div")
-    
-; n.className = "name"; n.textContent = i.name;
+    const n = document.createElement("div"); n.className = "name"; n.textContent = i.name;
     const m = document.createElement("div"); m.className = "meta"; m.textContent = i.price + " دج";
     info.append(n, m);
     if (i.qty <= 5) { const t = document.createElement("div"); t.className = "tag"; t.textContent = "مخزون قليل"; info.append(t); }
