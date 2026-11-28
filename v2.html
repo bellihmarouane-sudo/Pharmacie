@@ -254,3 +254,95 @@ function applyLang() {
   buildNav(); renderAll();
 }
 document.querySelectorAll(".langBtn").forEach(b => b.onclick = () => { L = L === "ar" ? "fr" : "ar"; ls.set("lang", L); applyLang(); });
+/* ---------- appointments ---------- */
+function stopA() { editA = null; $("apptForm").reset(); $("apptStop").hidden = true; renderAll(); }
+$("apptStop").onclick = stopA;
+$("apptForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const c = custs.find(x => x.id === $("aCust").value);
+  if (!c) return;
+  const data = { custId: c.id, custName: cn(c), dt: $("aDate").value + "T" + $("aTime").value, reason: $("aReason").value.trim() };
+  if (editA) await updateDoc(doc(db, "appointments", editA), data); else await addDoc(cA, { ...data, status: "scheduled" });
+  stopA();
+});
+const setS = (id, s) => updateDoc(doc(db, "appointments", id), { status: s });
+function renderAppt() {
+  const ch = $("chips"); ch.textContent = "";
+  [[1, "day"], [7, "week"], [30, "month"]].forEach(([n, k]) => ch.append(btn(t(k), () => { range = n; renderAppt(); }, range === n ? "on" : "")));
+  const s = new Date(); s.setHours(0, 0, 0, 0);
+  const e = new Date(s.getTime() + range * 864e5);
+  const list = apps.filter(a => { const d = D(a); return (d >= s && d < e) || st(a) === "late"; }).sort((x, y) => D(x) - D(y));
+  const box = $("apptList"); box.textContent = "";
+  if (!list.length) { box.append(el("p", "empty", t("noAppts"))); return; }
+  list.forEach(a => {
+    const k = st(a), row = el("div", "item " + k), info = el("div"), acts = el("div", "qty");
+    info.append(el("div", "name", nameOf(a)), el("div", "meta", fmt(D(a)) + " | " + a.reason), el("div", "tag " + k, t(k)));
+    if (a.status === "scheduled") acts.append(
+      btn(t("markDone"), () => setS(a.id, "done")),
+      btn(t("edit"), () => {
+        editA = a.id; $("aCust").value = a.custId; $("aDate").value = a.dt.slice(0, 10); $("aTime").value = a.dt.slice(11, 16);
+        $("aReason").value = a.reason; $("apptStop").hidden = false; renderAll(); window.scrollTo(0, 0);
+      }),
+      btn(t("cancelAppt"), () => setS(a.id, "cancelled"), "del"));
+    row.append(info, acts); box.append(row);
+  });
+}
+
+/* ---------- messages (copy / WhatsApp link, no auto-send) ---------- */
+function fillMgAppt() {
+  const c = $("mgCust").value;
+  fillSel($("mgAppt"), [["", t("noAppt")], ...apps.filter(a => a.custId === c && a.status === "scheduled").sort((x, y) => D(x) - D(y)).map(a => [a.id, fmt(D(a))])]);
+}
+$("mgCust").onchange = fillMgAppt;
+function tpl(k) {
+  const c = custs.find(x => x.id === $("mgCust").value), a = apps.find(x => x.id === $("mgAppt").value), d = a ? D(a) : null;
+  const f = { n: c ? cn(c) : "…", d: d ? d.toLocaleDateString(loc()) : "…", h: d ? d.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" }) : "…" };
+  $("mgText").value = t(k).replace(/\{(\w)\}/g, (_, x) => f[x]);
+}
+$("tConfirm").onclick = () => tpl("mConfirm");
+$("tRemind").onclick = () => tpl("mRemind");
+const waNum = p => { let d = (p || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); else if (d.startsWith("0")) d = "213" + d.slice(1); return d; };
+$("mgWa").onclick = () => {
+  const c = custs.find(x => x.id === $("mgCust").value), n = c && waNum(c.phone), txt = $("mgText").value.trim();
+  if (!c || !n || !txt) { alert(t("needAll")); return; }
+  window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(txt), "_blank", "noopener");
+};
+$("mgCopy").onclick = async () => {
+  const x = $("mgText");
+  try { await navigator.clipboard.writeText(x.value); } catch { x.select(); document.execCommand("copy"); }
+  $("mgNote").textContent = t("copied");
+};
+
+/* ---------- in-app alerts ---------- */
+$("remWin").value = ls.get("win") || "24";
+$("remWin").onchange = () => { ls.set("win", $("remWin").value); renderAll(); };
+function refreshAlerts() {
+  const byT = (x, y) => D(x) - D(y);
+  const late = apps.filter(a => st(a) === "late").sort(byT), soon = apps.filter(a => st(a) === "soon").sort(byT), low = meds.filter(m => m.qty <= 5);
+  $("badge").textContent = late.length + soon.length + low.length || "";
+  const bn = $("banner"); bn.textContent = ""; bn.hidden = !(late.length || soon.length);
+  if (!bn.hidden) bn.append(el("span", null, late.length + " " + t("late") + " | " + soon.length + " " + t("soon")), btn(t("view"), () => show("alert")));
+  const box = $("alertBox"); box.textContent = "";
+  const grp = (title, rows) => {
+    box.append(el("h2", null, title + " (" + rows.length + ")"));
+    if (!rows.length) box.append(el("p", "meta", t("none")));
+    rows.forEach(r => box.append(el("div", "meta", r)));
+  };
+  const line = a => fmt(D(a)) + " | " + nameOf(a) + " | " + a.reason;
+  grp(t("lateT"), late.map(line)); grp(t("soonT"), soon.map(line)); grp(t("lowT"), low.map(m => m.name + " : " + m.qty));
+}
+
+/* ---------- render all ---------- */
+function renderAll() {
+  $("custTitle").textContent = t(editC ? "editCust" : "addCust");
+  $("apptTitle").textContent = t(editA ? "editAppt" : "addAppt");
+  fillSel($("aCust"), [["", t("pick")], ...custs.map(c => [c.id, cn(c)])]);
+  fillSel($("mgCust"), custs.map(c => [c.id, cn(c)]));
+  fillMgAppt();
+  renderStock(); renderCust(); renderAppt(); refreshAlerts();
+}
+setInterval(() => { renderAppt(); refreshAlerts(); }, 60000);
+applyLang(); show("stock");
+</script>
+</body>
+</html>
