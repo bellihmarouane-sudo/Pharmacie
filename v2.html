@@ -374,3 +374,42 @@ nav button{border-radius:14px;box-shadow:none;background:none}
 nav button.on{color:#fff;background:linear-gradient(180deg,#14917a,#0d6459);box-shadow:0 3px 0 #084a41,0 8px 14px -4px rgba(14,107,95,.5)}
 @media(min-width:800px){body{padding-bottom:0}nav{position:static;margin-bottom:16px;backdrop-filter:none}}
 </style>
+/* ---- Chifa + national ID (add-on) ---- */
+T.chifa = ["رقم بطاقة الشفاء", "N° carte Chifa"];
+T.nid = ["رقم بطاقة التعريف الوطنية", "N° carte d'identité nationale"];
+const addField = (id, key) => {
+  const f = el("div", "field"), l = el("label"), i = el("input");
+  l.htmlFor = id; l.dataset.i = key; i.id = id; i.inputMode = "numeric"; i.autocomplete = "off"; i.maxLength = 24;
+  f.append(l, i); $("cBirth").parentElement.after(f);
+};
+addField("cNid", "nid"); addField("cChifa", "chifa");
+
+$("custForm").addEventListener("submit", async e => {
+  e.stopImmediatePropagation(); e.preventDefault();
+  const dg = id => $(id).value.replace(/\D/g, "");
+  const data = { first: $("cFirst").value.trim(), last: $("cLast").value.trim(), phone: $("cPhone").value.trim(), birth: $("cBirth").value, notes: $("cNotes").value.trim(), chifa: dg("cChifa"), nid: dg("cNid") };
+  if (editC) await updateDoc(doc(db, "customers", editC), data); else await addDoc(cC, data);
+  stopC();
+}, true);
+
+let lastEdit = null;
+const baseRenderCust = renderCust;
+renderCust = () => {
+  baseRenderCust();
+  if (editC !== lastEdit) {
+    lastEdit = editC;
+    const c = custs.find(x => x.id === editC);
+    $("cChifa").value = c ? c.chifa || "" : ""; $("cNid").value = c ? c.nid || "" : "";
+  }
+  const q = $("cSearch").value.trim().toLowerCase();
+  const shown = custs.filter(c => (cn(c) + " " + c.phone).toLowerCase().includes(q)).sort((a, b) => cn(a).localeCompare(cn(b)));
+  const rows = $("custList").querySelectorAll(":scope > .item");
+  shown.forEach((c, i) => {
+    const info = rows[i] && rows[i].firstElementChild;
+    if (!info) return;
+    if (c.chifa) info.append(el("div", "meta", t("chifa") + ": " + c.chifa));
+    if (c.nid) info.append(el("div", "meta", t("nid") + ": " + "•".repeat(Math.max(0, c.nid.length - 4)) + c.nid.slice(-4)));
+  });
+};
+$("cSearch").addEventListener("input", () => renderCust());
+applyLang();
