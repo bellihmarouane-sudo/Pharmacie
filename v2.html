@@ -180,3 +180,77 @@ const T = {
   stopEdit: ["إلغاء التعديل", "Annuler la modification"], edit: ["تعديل", "Modifier"], hist: ["السجل", "Historique"],
   noHist: ["لا مواعيد لهذا الزبون.", "Aucun RDV pour ce client."], newAppt: ["موعد جديد", "Nouveau RDV"], noCust: ["لا زبائن بعد. زيد أول زبون.", "Aucun client. Ajoutez-en un."],
   addAppt: ["إضافة موعد", "Ajouter un rendez-vous"], editAppt: ["تعديل الموعد", "Modifier le rendez-vous"], customer: ["الزبون", "Client"], pick: ["اختر الزبون", "Choisir le client"],
+    date: ["التاريخ", "Date"], time: ["الساعة", "Heure"], reason: ["سبب الموعد", "Motif"], day: ["اليوم", "Jour"], week: ["الأسبوع", "Semaine"], month: ["الشهر", "Mois"],
+  noAppts: ["لا مواعيد في هذه الفترة.", "Aucun RDV sur cette période."], late: ["متأخر", "En retard"], soon: ["قريب", "Bientôt"], scheduled: ["مبرمج", "Prévu"],
+  done: ["تم", "Terminé"], cancelled: ["ملغى", "Annulé"], markDone: ["تم الموعد", "Terminé"], cancelAppt: ["إلغاء الموعد", "Annuler le RDV"],
+  tConfirm: ["قالب تأكيد", "Modèle confirmation"], tRemind: ["قالب تذكير", "Modèle rappel"],
+  mConfirm: ["مرحباً {n}، نؤكد موعدكم بتاريخ {d} على الساعة {h} في الصيدلية. شكراً لكم.", "Bonjour {n}, nous confirmons votre rendez-vous le {d} à {h} à la pharmacie. Merci."],
+  mRemind: ["مرحباً {n}، تذكير بموعدكم بتاريخ {d} على الساعة {h}. نرجو إعلامنا في حال التأخر أو الإلغاء.", "Bonjour {n}, rappel de votre rendez-vous le {d} à {h}. Merci de nous prévenir en cas d'empêchement."],
+  text: ["نص الرسالة", "Texte du message"], wa: ["فتح WhatsApp", "Ouvrir WhatsApp"], copy: ["نسخ الرسالة", "Copier"], copied: ["تم النسخ", "Copié"],
+  appt1: ["الموعد (اختياري)", "RDV (facultatif)"], noAppt: ["بدون موعد", "Sans RDV"],
+  needAll: ["اختر زبوناً له رقم هاتف واكتب الرسالة.", "Choisissez un client avec téléphone et écrivez le message."],
+  waNote: ["الرسالة تُفتح في WhatsApp وأنت من يضغط إرسال. لا يوجد إرسال تلقائي.", "Le message s'ouvre dans WhatsApp, c'est vous qui envoyez. Pas d'envoi automatique."],
+  remWin: ["التنبيه قبل الموعد بـ", "Alerte avant le RDV de"], view: ["عرض", "Voir"], none: ["لا شيء.", "Rien."],
+  lateT: ["مواعيد متأخرة", "RDV en retard"], soonT: ["مواعيد قادمة", "RDV à venir"], lowT: ["مخزون قليل", "Stock faible"]
+};
+let L = ls.get("lang") === "fr" ? "fr" : "ar";
+const t = k => (T[k] || [k, k])[L === "fr" ? 1 : 0];
+const loc = () => L === "fr" ? "fr-FR" : "ar-DZ-u-nu-latn";
+const fmt = d => d.toLocaleString(loc(), { dateStyle: "medium", timeStyle: "short" });
+
+/* ---------- state ---------- */
+let meds = [], custs = [], apps = [], unsubs = [];
+let editC = null, editA = null, range = 1, cur = "stock";
+const openH = new Set();
+const cn = c => c.first + " " + c.last;
+const nameOf = a => { const c = custs.find(x => x.id === a.custId); return c ? cn(c) : (a.custName || "?"); };
+const D = a => new Date(a.dt);
+
+function st(a) {
+  if (a.status !== "scheduled") return a.status;
+  const d = D(a), n = new Date();
+  if (d < n) return "late";
+  return d - n <= (+$("remWin").value) * 36e5 ? "soon" : "scheduled";
+}
+function fillSel(s, o) {
+  const v = s.value; s.textContent = "";
+  o.forEach(([val, tx]) => { const op = el("option", null, tx); op.value = val; s.append(op); });
+  if (o.some(x => x[0] === v)) s.value = v;
+}
+
+/* ---------- login ---------- */
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); }
+  catch { $("loginErr").textContent = t("bad"); }
+});
+$("logout").addEventListener("click", () => signOut(auth));
+
+const sub = (q, set) => onSnapshot(q, s => { set(s.docs.map(d => ({ id: d.id, ...d.data() }))); renderAll(); });
+onAuthStateChanged(auth, user => {
+  $("login").hidden = !!user;
+  $("app").hidden = !user;
+  unsubs.forEach(f => f()); unsubs = [];
+  if (user) {
+    unsubs = [sub(query(cM, orderBy("name")), x => meds = x), sub(cC, x => custs = x), sub(cA, x => apps = x)];
+  } else { meds = []; custs = []; apps = []; }
+});
+
+/* ---------- navigation / language ---------- */
+const VIEWS = [["stock", "stock"], ["cust", "customers"], ["appt", "appts"], ["msg", "msgs"], ["alert", "alerts"]];
+function buildNav() {
+  const n = $("nav"); n.textContent = "";
+  VIEWS.forEach(([id, k]) => n.append(btn(t(k), () => show(id), id === cur ? "on" : "")));
+}
+function show(v) { cur = v; VIEWS.forEach(([id]) => $("v-" + id).hidden = id !== v); buildNav(); }
+$("bell").onclick = () => show("alert");
+function applyLang() {
+  document.documentElement.lang = L;
+  document.documentElement.dir = L === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll("[data-p]").forEach(e => e.placeholder = t(e.dataset.p));
+  document.querySelectorAll(".langBtn").forEach(b => b.textContent = L === "ar" ? "Français" : "العربية");
+  buildNav(); renderAll();
+}
+document.querySelectorAll(".langBtn").forEach(b => b.onclick = () => { L = L === "ar" ? "fr" : "ar"; ls.set("lang", L); applyLang(); });
