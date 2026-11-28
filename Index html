@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pharmacie Manager DZ</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7f6;--ink:#12302b;--mute:#5c726d;--line:#d9e3e0;--card:#fff;--brand:#0e6b5f;--brand-ink:#fff;--bad:#b3261e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+h2{font-size:1.1rem;margin:0 0 12px}
+p.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:.9rem;color:var(--mute);margin-bottom:4px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.field{margin-bottom:12px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px}
+button.main{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600;width:100%;padding:11px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.name{font-weight:600}
+.meta{color:var(--mute);font-size:.9rem}
+.qty{display:flex;align-items:center;gap:8px}
+.qty b{min-width:34px;text-align:center;font-size:1.1rem}
+.low b{color:var(--bad)}
+.tag{color:var(--bad);font-size:.8rem}
+.del{color:var(--bad);border-color:transparent;background:none;padding:6px 8px}
+.err{color:var(--bad);min-height:1.4em;margin:8px 0 0}
+.empty{color:var(--mute);text-align:center;padding:20px 0}
+@media(max-width:520px){.row{grid-template-columns:1fr 1fr}.row .field:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+
+<main id="login">
+  <h1>Pharmacie Manager DZ</h1>
+  <p class="sub">سجّل الدخول لتسيير المخزون</p>
+  <form id="loginForm" class="card">
+    <div class="field"><label for="email">الإيميل</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="pass">كلمة السر</label><input id="pass" type="password" autocomplete="current-password" required></div>
+    <button class="main" type="submit">دخول</button>
+    <p class="err" id="loginErr"></p>
+  </form>
+</main>
+
+<main id="app" hidden>
+  <div class="bar">
+    <h1>المخزون</h1>
+    <button id="logout" type="button">خروج</button>
+  </div>
+
+  <form id="addForm" class="card">
+    <h2>إضافة دواء</h2>
+    <div class="row">
+      <div class="field"><label for="mName">اسم الدواء</label><input id="mName" required></div>
+      <div class="field"><label for="mQty">الكمية</label><input id="mQty" type="number" min="0" value="0" required></div>
+      <div class="field"><label for="mPrice">السعر (دج)</label><input id="mPrice" type="number" min="0" step="1" required></div>
+    </div>
+    <button class="main" type="submit">حفظ الدواء</button>
+  </form>
+
+  <div class="card">
+    <div class="field"><label for="search">بحث</label><input id="search" placeholder="اكتب اسم الدواء"></div>
+    <div id="list"></div>
+  </div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, increment, query, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA5oEKAxF4-koEd8rDhE5ueclBFtq4W2_s",
+  authDomain: "nour-d113c.firebaseapp.com",
+  projectId: "nour-d113c",
+  storageBucket: "nour-d113c.firebasestorage.app",
+  messagingSenderId: "801545747497",
+  appId: "1:801545747497:web:f0b446b56e293a33ce3038"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+const meds = collection(db, "medicines");
+
+const $ = id => document.getElementById(id);
+let items = [], unsub = null;
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); }
+  catch { $("loginErr").textContent = "الإيميل أو كلمة السر غالطين. عاود جرب."; }
+});
+
+$("logout").addEventListener("click", () => signOut(auth));
+
+onAuthStateChanged(auth, user => {
+  $("login").hidden = !!user;
+  $("app").hidden = !user;
+  if (unsub) { unsub(); unsub = null; }
+  if (user) {
+    unsub = onSnapshot(query(meds, orderBy("name")), snap => {
+      items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    });
+  }
+});
+
+$("addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  await addDoc(meds, {
+    name: $("mName").value.trim(),
+    qty: Number($("mQty").value),
+    price: Number($("mPrice").value)
+  });
+  e.target.reset();
+  $("mQty").value = 0;
+});
+
+$("search").addEventListener("input", render);
+
+$("list").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const id = b.dataset.id, item = items.find(i => i.id === id);
+  if (b.dataset.act === "plus") await updateDoc(doc(db, "medicines", id), { qty: increment(1) });
+  if (b.dataset.act === "minus" && item.qty > 0) await updateDoc(doc(db, "medicines", id), { qty: increment(-1) });
+  if (b.dataset.act === "del" && confirm("تمسح " + item.name + " ؟")) await deleteDoc(doc(db, "medicines", id));
+});
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = $("list");
+  list.textContent = "";
+  const shown = items.filter(i => i.name.toLowerCase().includes(q));
+  if (!shown.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = items.length ? "ما لقينا حتى دواء بهاد الاسم." : "المخزون فارغ. زيد أول دواء من فوق.";
+    list.appendChild(p);
+    return;
+  }
+  for (const i of shown) {
+    const row = document.createElement("div");
+    row.className = "item" + (i.qty <= 5 ? " low" : "");
+    const info = document.createElement("div");
+    const n = document.createElement("div")
