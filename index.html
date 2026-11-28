@@ -154,3 +154,20 @@ function render() {
     row.className = "item" + (i.qty <= 5 ? " low" : "");
     const info = document.createElement("div");
     const n = document.createElement("div")
+    
+; n.className = "name"; n.textContent = i.name;
+    const m = document.createElement("div"); m.className = "meta"; m.textContent = i.price + " دج";
+    info.append(n, m);
+    if (i.qty <= 5) { const t = document.createElement("div"); t.className = "tag"; t.textContent = "مخزون قليل"; info.append(t); }
+    const qty = document.createElement("div"); qty.className = "qty";
+    const mk = (txt, act) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.dataset.act = act; b.dataset.id = i.id; return b; };
+    const num = document.createElement("b"); num.textContent = i.qty;
+    const del = mk("حذف", "del"); del.className = "del";
+    qty.append(mk("−", "minus"), num, mk("+", "plus"), del);
+    row.append(info, qty);
+    list.appendChild(row);
+  }
+}
+</script>
+</body>
+</html>
