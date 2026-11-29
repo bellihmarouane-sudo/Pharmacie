@@ -423,7 +423,14 @@ nav button{border-radius:14px;box-shadow:none;background:none}
 nav button.on{color:#fff;background:linear-gradient(180deg,#14917a,#0d6459);box-shadow:0 3px 0 #084a41,0 8px 14px -4px rgba(14,107,95,.5)}
 @media(min-width:800px){body{padding-bottom:0}nav{position:static;margin-bottom:16px;backdrop-filter:none}}
 </style>
-<!--
+<script>
+window.addEventListener("error", e => alert("ERR: " + e.message + " (line " + e.lineno + ")"));
+window.addEventListener("unhandledrejection", e => alert("PROMISE: " + (e.reason && e.reason.message || e.reason)));
+</script>
+
+<!--<script>
+window.addEventListener("error", e => alert("ERR: " + e.message + " (line " + e.lineno + ")"));
+window.addEventListener("unhandledrejection", e => alert("PROMISE: " + (e.reason && e.reason
 /* ---- Chifa + national ID (add-on) ---- */
 T.chifa = ["رقم بطاقة الشفاء", "N° carte Chifa"];
 T.nid = ["رقم بطاقة التعريف الوطنية", "N° carte d'identité nationale"];
