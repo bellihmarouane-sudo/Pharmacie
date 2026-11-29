@@ -264,7 +264,77 @@ function applyLang() {
   buildNav(); renderAll();
 }
 document.querySelectorAll(".langBtn").forEach(b => b.onclick = () => { L = L === "ar" ? "fr" : "ar"; ls.set("lang", L); applyLang(); });
-/* ---------- appointments ---------- */
+/* ---------- stock (unchanged behaviour) ---------- */
+$("addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  await addDoc(cM, { name: $("mName").value.trim(), qty: Number($("mQty").value), price: Number($("mPrice").value) });
+  e.target.reset(); $("mQty").value = 0;
+});
+$("search").addEventListener("input", renderStock);
+$("list").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const id = b.dataset.id, item = meds.find(i => i.id === id);
+  if (b.dataset.act === "plus") await updateDoc(doc(db, "medicines", id), { qty: increment(1) });
+  if (b.dataset.act === "minus" && item.qty > 0) await updateDoc(doc(db, "medicines", id), { qty: increment(-1) });
+  if (b.dataset.act === "del" && confirm(t("confirmDel") + " " + item.name + " ؟")) await deleteDoc(doc(db, "medicines", id));
+});
+function renderStock() {
+  const q = $("search").value.trim().toLowerCase(), list = $("list");
+  list.textContent = "";
+  const shown = meds.filter(i => i.name.toLowerCase().includes(q));
+  if (!shown.length) { list.append(el("p", "empty", meds.length ? t("noMatch") : t("emptyStock"))); return; }
+  for (const i of shown) {
+    const row = el("div", "item" + (i.qty <= 5 ? " low" : ""));
+    const info = el("div");
+    info.append(el("div", "name", i.name), el("div", "meta", i.price + " " + t("da")));
+    if (i.qty <= 5) info.append(el("div", "tag late", t("low")));
+    const qty = el("div", "qty");
+    const mk = (txt, act) => { const b = el("button", null, txt); b.type = "button"; b.dataset.act = act; b.dataset.id = i.id; return b; };
+    const del = mk(t("del"), "del"); del.className = "del";
+    qty.append(mk("−", "minus"), el("b", null, i.qty), mk("+", "plus"), del);
+    row.append(info, qty); list.append(row);
+  }
+}
+
+/* ---------- customers ---------- */
+function stopC() { editC = null; $("custForm").reset(); $("custStop").hidden = true; renderAll(); }
+$("custStop").onclick = stopC;
+$("custForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = { first: $("cFirst").value.trim(), last: $("cLast").value.trim(), phone: $("cPhone").value.trim(), birth: $("cBirth").value, notes: $("cNotes").value.trim() };
+  if (editC) await updateDoc(doc(db, "customers", editC), data); else await addDoc(cC, data);
+  stopC();
+});
+$("cSearch").addEventListener("input", renderCust);
+function renderCust() {
+  const q = $("cSearch").value.trim().toLowerCase(), box = $("custList");
+  box.textContent = "";
+  const shown = custs.filter(c => (cn(c) + " " + c.phone).toLowerCase().includes(q)).sort((a, b) => cn(a).localeCompare(cn(b)));
+  if (!shown.length) { box.append(el("p", "empty", custs.length ? t("noMatch") : t("noCust"))); return; }
+  shown.forEach(c => {
+    const row = el("div", "item"), info = el("div");
+    info.append(el("div", "name", cn(c)), el("div", "meta", c.phone + (c.birth ? " | " + c.birth : "")));
+    if (c.notes) info.append(el("div", "meta", c.notes));
+    const acts = el("div", "qty");
+    acts.append(
+      btn(t("newAppt"), () => { show("appt"); $("aCust").value = c.id; $("aDate").focus(); }),
+      btn(t("hist"), () => { openH.has(c.id) ? openH.delete(c.id) : openH.add(c.id); renderCust(); }),
+      btn(t("edit"), () => {
+        editC = c.id; $("cFirst").value = c.first; $("cLast").value = c.last; $("cPhone").value = c.phone;
+        $("cBirth").value = c.birth || ""; $("cNotes").value = c.notes || ""; $("custStop").hidden = false; renderAll(); window.scrollTo(0, 0);
+      }),
+      btn(t("del"), async () => { if (confirm(t("confirmDel") + " " + cn(c) + " ؟")) await deleteDoc(doc(db, "customers", c.id)); }, "del"));
+    row.append(info, acts);
+    if (openH.has(c.id)) {
+      const h = el("div", "hist"), mine = apps.filter(a => a.custId === c.id).sort((a, b) => D(b) - D(a));
+      if (!mine.length) h.append(el("div", "meta", t("noHist")));
+      mine.forEach(a => h.append(el("div", "meta", fmt(D(a)) + " | " + a.reason + " | " + t(st(a)))));
+      row.append(h);
+    }
+    box.append(row);
+  });
+}/* ---------- appointments ---------- */
 function stopA() { editA = null; $("apptForm").reset(); $("apptStop").hidden = true; renderAll(); }
 $("apptStop").onclick = stopA;
 $("apptForm").addEventListener("submit", async e => {
