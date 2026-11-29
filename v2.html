@@ -498,6 +498,7 @@ window.addEventListener("error", e => alert("ERR: " + e.message + " (line " + e.
 window.addEventListener("unhandledrejection", e => alert("PROMISE: " + (e.reason && e.reason.message || e.reason)));
 </script>
 { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), bad = []; while (w.nextNode()) if (w.currentNode.textContent.includes("unchanged behaviour") && !w.currentNode.parentElement.closest("script")) bad.push(w.currentNode); bad.forEach(n => n.remove()); }
+{ const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), bad = []; while (w.nextNode()) if (w.currentNode.textContent.includes("unchanged behaviour") && !w.currentNode.parentElement.closest("script")) bad.push(w.currentNode); bad.forEach(n => n.remove()); }
 [...document.body.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.includes("stock (unchanged behaviour)")) n.remove(); });
 
 /* ---------- stock (unchanged behaviour) ---------- */
